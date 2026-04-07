@@ -1,4 +1,4 @@
-# Todo Minimalista
+# To-do Minimalista
 
 Aplicativo de lista de tarefas desenvolvido em React Native com Expo.
 
