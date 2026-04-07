@@ -29,7 +29,7 @@ export function TaskProvider({ children }) {
       completed: false,
     },
   ]);
-
+// Contexto global de tarefas
   const addTask = (task) => {
     const newTask = {
       id: Date.now().toString(),
