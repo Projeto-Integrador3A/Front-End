@@ -10,6 +10,8 @@ import AddTaskScreen from './screens/AddTaskScreen';
 
 import { TaskProvider } from './context/TaskContext';
 
+// Configuração principal do App
+
 const Stack = createNativeStackNavigator();
 
 export default function App() {
