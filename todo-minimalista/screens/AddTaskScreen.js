@@ -10,55 +10,41 @@ import {
   ScrollView,
   Platform,
 } from 'react-native';
+import DateTimePicker from '@react-native-community/datetimepicker';
 import { useTasks } from '../context/TaskContext';
 
-function getTodayStr() {
-  return new Date().toISOString().split('T')[0];
-}
-
-function isValidDate(str) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(str)) return false;
-  const d = new Date(str);
-  return !isNaN(d.getTime());
+function dateToStr(date) {
+  return date.toISOString().split('T')[0];
 }
 
 export default function AddTaskScreen({ navigation }) {
   const { addTask } = useTasks();
 
   const [title, setTitle] = useState('');
-  const [date, setDate] = useState(getTodayStr());
+  const [date, setDate] = useState(new Date());
+  const [showPicker, setShowPicker] = useState(false);
   const [titleError, setTitleError] = useState('');
-  const [dateError, setDateError] = useState('');
 
-  const validate = () => {
-    let valid = true;
-
-    if (!title.trim()) {
-      setTitleError('O título da tarefa não pode estar vazio.');
-      valid = false;
-    } else {
-      setTitleError('');
+  const handleDateChange = (event, selectedDate) => {
+    // No Android, o picker fecha sozinho ao escolher
+    if (Platform.OS === 'android') {
+      setShowPicker(false);
     }
-
-    if (!date.trim()) {
-      setDateError('A data é obrigatória.');
-      valid = false;
-    } else if (!isValidDate(date.trim())) {
-      setDateError('Use o formato AAAA-MM-DD (ex: 2025-06-20).');
-      valid = false;
-    } else {
-      setDateError('');
+    if (selectedDate) {
+      setDate(selectedDate);
     }
-
-    return valid;
   };
 
   const handleSave = () => {
-    if (!validate()) return;
+    if (!title.trim()) {
+      setTitleError('O título da tarefa não pode estar vazio.');
+      return;
+    }
+    setTitleError('');
 
     addTask({
       title: title.trim(),
-      date: date.trim(),
+      date: dateToStr(date),
     });
 
     Alert.alert('Tarefa adicionada!', `"${title.trim()}" foi salva com sucesso.`, [
@@ -95,25 +81,40 @@ export default function AddTaskScreen({ navigation }) {
             if (titleError) setTitleError('');
           }}
           maxLength={100}
-          returnKeyType="next"
+          returnKeyType="done"
         />
         {titleError ? <Text style={styles.errorText}>{titleError}</Text> : null}
 
-        <Text style={[styles.label, { marginTop: 24 }]}>Data (AAAA-MM-DD) *</Text>
-        <TextInput
-          style={[styles.input, dateError ? styles.inputError : null]}
-          placeholder="Ex: 2025-06-20"
-          placeholderTextColor="#AAAABC"
-          value={date}
-          onChangeText={(text) => {
-            setDate(text);
-            if (dateError) setDateError('');
-          }}
-          keyboardType={Platform.OS === 'ios' ? 'numbers-and-punctuation' : 'default'}
-          maxLength={10}
-          returnKeyType="done"
-        />
-        {dateError ? <Text style={styles.errorText}>{dateError}</Text> : null}
+        <Text style={[styles.label, { marginTop: 24 }]}>Data *</Text>
+
+        {/* Botão que abre o calendário */}
+        <TouchableOpacity
+          style={styles.dateButton}
+          onPress={() => setShowPicker(true)}
+          activeOpacity={0.8}
+        >
+          <Text style={styles.dateButtonText}>📅  {dateToStr(date)}</Text>
+        </TouchableOpacity>
+
+        {/* Picker — no iOS fica inline, no Android abre modal */}
+        {showPicker && (
+          <DateTimePicker
+            value={date}
+            mode="date"
+            display={Platform.OS === 'ios' ? 'inline' : 'default'}
+            onChange={handleDateChange}
+          />
+        )}
+
+        {/* No iOS, botão de confirmar após escolher */}
+        {showPicker && Platform.OS === 'ios' && (
+          <TouchableOpacity
+            style={styles.confirmDateButton}
+            onPress={() => setShowPicker(false)}
+          >
+            <Text style={styles.confirmDateText}>Confirmar data</Text>
+          </TouchableOpacity>
+        )}
 
         <Text style={styles.hint}>
           * Campos obrigatórios. A tarefa aparecerá no dia selecionado.
@@ -195,6 +196,36 @@ const styles = StyleSheet.create({
     marginTop: 6,
     marginLeft: 4,
     fontWeight: '500',
+  },
+  dateButton: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderWidth: 1.5,
+    borderColor: '#E4E4EE',
+    shadowColor: '#000',
+    shadowOpacity: 0.04,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 1,
+  },
+  dateButtonText: {
+    fontSize: 15,
+    color: '#1A1A2E',
+  },
+  confirmDateButton: {
+    alignSelf: 'flex-end',
+    marginTop: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    backgroundColor: '#4338F7',
+    borderRadius: 10,
+  },
+  confirmDateText: {
+    color: '#FFFFFF',
+    fontWeight: '600',
+    fontSize: 14,
   },
   hint: {
     fontSize: 12,
