@@ -7,25 +7,22 @@ import {
   StyleSheet,
   SafeAreaView,
   ScrollView,
+  Alert,
 } from 'react-native';
+import { useAuth } from '../context/AuthContext';
 
 export default function LoginScreen({ navigation }) {
-  const [name, setName] = useState('');
+  const { login } = useAuth();
   const [email, setEmail] = useState('');
-  const [nameError, setNameError] = useState('');
+  const [password, setPassword] = useState('');
   const [emailError, setEmailError] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+  const [loading, setLoading] = useState(false);
 
   const isValidEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 
   const validate = () => {
     let valid = true;
-
-    if (!name.trim()) {
-      setNameError('O nome não pode estar vazio.');
-      valid = false;
-    } else {
-      setNameError('');
-    }
 
     if (!email.trim()) {
       setEmailError('O e-mail não pode estar vazio.');
@@ -37,12 +34,27 @@ export default function LoginScreen({ navigation }) {
       setEmailError('');
     }
 
+    if (!password.trim()) {
+      setPasswordError('A senha não pode estar vazia.');
+      valid = false;
+    } else {
+      setPasswordError('');
+    }
+
     return valid;
   };
 
-  const handleLogin = () => {
+  const handleLogin = async () => {
     if (!validate()) return;
-    navigation.replace('Home');
+    setLoading(true);
+    try {
+      await login(email.trim(), password);
+      navigation.replace('Home');
+    } catch (err) {
+      Alert.alert('Erro', err.response?.data?.error || 'Erro ao fazer login.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -52,7 +64,6 @@ export default function LoginScreen({ navigation }) {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* Avatar */}
         <View style={styles.avatarCircle}>
           <Text style={styles.avatarIcon}>👤</Text>
         </View>
@@ -60,43 +71,49 @@ export default function LoginScreen({ navigation }) {
         <Text style={styles.title}>Bem-vindo</Text>
         <Text style={styles.subtitle}>Entre com seus dados para continuar</Text>
 
-        {/* Nome */}
-        <Text style={styles.label}>Nome *</Text>
-        <TextInput
-          style={[styles.input, nameError ? styles.inputError : null]}
-          placeholder="Ex: João Silva"
-          placeholderTextColor="#AAAABC"
-          value={name}
-          onChangeText={(text) => {
-            setName(text);
-            if (nameError) setNameError('');
-          }}
-          maxLength={60}
-          returnKeyType="next"
-        />
-        {nameError ? <Text style={styles.errorText}>{nameError}</Text> : null}
-
-        {/* Email */}
-        <Text style={[styles.label, { marginTop: 20 }]}>E-mail *</Text>
+        <Text style={styles.label}>E-mail *</Text>
         <TextInput
           style={[styles.input, emailError ? styles.inputError : null]}
           placeholder="Ex: joao@email.com"
           placeholderTextColor="#AAAABC"
           value={email}
-          onChangeText={(text) => {
-            setEmail(text);
-            if (emailError) setEmailError('');
-          }}
+          onChangeText={(text) => { setEmail(text); if (emailError) setEmailError(''); }}
           keyboardType="email-address"
           autoCapitalize="none"
           maxLength={100}
-          returnKeyType="done"
+          returnKeyType="next"
         />
         {emailError ? <Text style={styles.errorText}>{emailError}</Text> : null}
 
-        {/* Botão */}
-        <TouchableOpacity style={styles.loginButton} onPress={handleLogin} activeOpacity={0.85}>
-          <Text style={styles.loginButtonText}>Entrar</Text>
+        <Text style={[styles.label, { marginTop: 20 }]}>Senha *</Text>
+        <TextInput
+          style={[styles.input, passwordError ? styles.inputError : null]}
+          placeholder="Digite sua senha"
+          placeholderTextColor="#AAAABC"
+          value={password}
+          onChangeText={(text) => { setPassword(text); if (passwordError) setPasswordError(''); }}
+          secureTextEntry
+          maxLength={100}
+          returnKeyType="done"
+        />
+        {passwordError ? <Text style={styles.errorText}>{passwordError}</Text> : null}
+
+        <TouchableOpacity
+          style={[styles.loginButton, loading && { opacity: 0.7 }]}
+          onPress={handleLogin}
+          activeOpacity={0.85}
+          disabled={loading}
+        >
+          <Text style={styles.loginButtonText}>
+            {loading ? 'Entrando...' : 'Entrar'}
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.registerLink}
+          onPress={() => navigation.replace('Register')}
+        >
+          <Text style={styles.registerLinkText}>Não tem conta? Cadastre-se</Text>
         </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>
@@ -194,5 +211,15 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
     letterSpacing: 0.3,
+  },
+  registerLink: {
+    paddingVertical: 14,
+    alignItems: 'center',
+    marginTop: 12,
+  },
+  registerLinkText: {
+    color: '#4338F7',
+    fontSize: 15,
+    fontWeight: '600',
   },
 });

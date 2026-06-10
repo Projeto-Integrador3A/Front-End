@@ -19,14 +19,13 @@ function dateToStr(date) {
 
 export default function AddTaskScreen({ navigation }) {
   const { addTask } = useTasks();
-
   const [title, setTitle] = useState('');
   const [date, setDate] = useState(new Date());
   const [showPicker, setShowPicker] = useState(false);
   const [titleError, setTitleError] = useState('');
+  const [loading, setLoading] = useState(false);
 
   const handleDateChange = (event, selectedDate) => {
-    // No Android, o picker fecha sozinho ao escolher
     if (Platform.OS === 'android') {
       setShowPicker(false);
     }
@@ -35,24 +34,26 @@ export default function AddTaskScreen({ navigation }) {
     }
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!title.trim()) {
       setTitleError('O título da tarefa não pode estar vazio.');
       return;
     }
     setTitleError('');
-
-    addTask({
-      title: title.trim(),
-      date: dateToStr(date),
-    });
-
-    Alert.alert('Tarefa adicionada!', `"${title.trim()}" foi salva com sucesso.`, [
-      {
-        text: 'OK',
-        onPress: () => navigation.goBack(),
-      },
-    ]);
+    setLoading(true);
+    try {
+      await addTask({
+        title: title.trim(),
+        date: dateToStr(date),
+      });
+      Alert.alert('Tarefa adicionada!', `"${title.trim()}" foi salva com sucesso.`, [
+        { text: 'OK', onPress: () => navigation.goBack() },
+      ]);
+    } catch (err) {
+      Alert.alert('Erro', 'Não foi possível salvar a tarefa.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -86,8 +87,6 @@ export default function AddTaskScreen({ navigation }) {
         {titleError ? <Text style={styles.errorText}>{titleError}</Text> : null}
 
         <Text style={[styles.label, { marginTop: 24 }]}>Data *</Text>
-
-        {/* Botão que abre o calendário */}
         <TouchableOpacity
           style={styles.dateButton}
           onPress={() => setShowPicker(true)}
@@ -96,7 +95,6 @@ export default function AddTaskScreen({ navigation }) {
           <Text style={styles.dateButtonText}>📅  {dateToStr(date)}</Text>
         </TouchableOpacity>
 
-        {/* Picker — no iOS fica inline, no Android abre modal */}
         {showPicker && (
           <DateTimePicker
             value={date}
@@ -106,7 +104,6 @@ export default function AddTaskScreen({ navigation }) {
           />
         )}
 
-        {/* No iOS, botão de confirmar após escolher */}
         {showPicker && Platform.OS === 'ios' && (
           <TouchableOpacity
             style={styles.confirmDateButton}
@@ -120,8 +117,15 @@ export default function AddTaskScreen({ navigation }) {
           * Campos obrigatórios. A tarefa aparecerá no dia selecionado.
         </Text>
 
-        <TouchableOpacity style={styles.saveButton} onPress={handleSave} activeOpacity={0.85}>
-          <Text style={styles.saveButtonText}>Salvar Tarefa</Text>
+        <TouchableOpacity
+          style={[styles.saveButton, loading && { opacity: 0.7 }]}
+          onPress={handleSave}
+          activeOpacity={0.85}
+          disabled={loading}
+        >
+          <Text style={styles.saveButtonText}>
+            {loading ? 'Salvando...' : 'Salvar Tarefa'}
+          </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
