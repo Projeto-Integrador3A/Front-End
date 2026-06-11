@@ -29,7 +29,8 @@ export function TaskProvider({ children }) {
     try {
       const response = await api.post('/tasks', {
         title: task.title,
-        description: task.date,
+        description: '',
+        date: task.date,
       });
       setTasks((prev) => [response.data, ...prev]);
     } catch (err) {

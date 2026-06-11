@@ -6,8 +6,13 @@ import {
   FlatList,
   StyleSheet,
   SafeAreaView,
+  Modal,
+  ActivityIndicator,
+  RefreshControl,
+  Alert,
 } from 'react-native';
 import { useTasks } from '../context/TaskContext';
+import { useAuth } from '../context/AuthContext';
 
 function getWeekDays() {
   const today = new Date();
@@ -33,26 +38,66 @@ function getWeekDays() {
 }
 
 export default function HomeScreen({ navigation }) {
-  const { tasks, toggleTask } = useTasks();
+  const { tasks, toggleTask, deleteTask, fetchTasks } = useTasks();
+  const { user, logout } = useAuth();
   const weekDays = getWeekDays();
   const today = new Date().toISOString().split('T')[0];
   const [selectedDate, setSelectedDate] = useState(today);
+  const [modalVisible, setModalVisible] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   const filteredTasks = tasks.filter((t) => t.date === selectedDate);
 
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    await fetchTasks();
+    setRefreshing(false);
+  };
+
+  const handleLogout = async () => {
+    setModalVisible(false);
+    await logout();
+    navigation.replace('Login');
+  };
+
+  const handleDelete = (id, title) => {
+    Alert.alert(
+      'Deletar tarefa',
+      `Deseja deletar "${title}"?`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Deletar',
+          style: 'destructive',
+          onPress: () => deleteTask(id),
+        },
+      ]
+    );
+  };
+
   const renderTask = ({ item }) => (
-    <TouchableOpacity
-      style={styles.taskRow}
-      onPress={() => toggleTask(item.id)}
-      activeOpacity={0.7}
-    >
-      <View style={[styles.checkbox, item.completed && styles.checkboxDone]}>
-        {item.completed && <Text style={styles.checkmark}>✓</Text>}
-      </View>
-      <Text style={[styles.taskTitle, item.completed && styles.taskDone]}>
-        {item.title}
-      </Text>
-    </TouchableOpacity>
+    <View style={styles.taskRow}>
+      <TouchableOpacity
+        style={styles.taskLeft}
+        onPress={() => toggleTask(item.id)}
+        activeOpacity={0.7}
+      >
+        <View style={[styles.checkbox, item.completed && styles.checkboxDone]}>
+          {item.completed && <Text style={styles.checkmark}>✓</Text>}
+        </View>
+        <Text style={[styles.taskTitle, item.completed && styles.taskDone]}>
+          {item.title}
+        </Text>
+      </TouchableOpacity>
+      <TouchableOpacity
+        onPress={() => handleDelete(item.id, item.title)}
+        style={styles.deleteButton}
+        activeOpacity={0.7}
+      >
+        <Text style={styles.deleteIcon}>🗑️</Text>
+      </TouchableOpacity>
+    </View>
   );
 
   return (
@@ -62,9 +107,12 @@ export default function HomeScreen({ navigation }) {
           <Text style={styles.menuIcon}>☰</Text>
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Hoje</Text>
-        <View style={styles.avatarPlaceholder}>
+        <TouchableOpacity
+          style={styles.avatarPlaceholder}
+          onPress={() => setModalVisible(true)}
+        >
           <Text style={styles.avatarIcon}>👤</Text>
-        </View>
+        </TouchableOpacity>
       </View>
 
       <View style={styles.calendarCard}>
@@ -87,7 +135,9 @@ export default function HomeScreen({ navigation }) {
 
       <Text style={styles.sectionTitle}>Foco de Hoje</Text>
 
-      {filteredTasks.length === 0 ? (
+      {loading ? (
+        <ActivityIndicator size="large" color="#4338F7" style={{ marginTop: 40 }} />
+      ) : filteredTasks.length === 0 ? (
         <View style={styles.emptyState}>
           <Text style={styles.emptyText}>Nenhuma tarefa para este dia.</Text>
           <Text style={styles.emptyHint}>Toque em + para adicionar!</Text>
@@ -95,11 +145,14 @@ export default function HomeScreen({ navigation }) {
       ) : (
         <FlatList
           data={filteredTasks}
-          keyExtractor={(item) => item.id}
+          keyExtractor={(item) => item.id.toString()}
           renderItem={renderTask}
           contentContainerStyle={styles.listContainer}
           showsVerticalScrollIndicator={false}
           ItemSeparatorComponent={() => <View style={styles.separator} />}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} colors={['#4338F7']} />
+          }
         />
       )}
 
@@ -110,6 +163,43 @@ export default function HomeScreen({ navigation }) {
       >
         <Text style={styles.fabIcon}>+</Text>
       </TouchableOpacity>
+
+      {/* Modal do usuário */}
+      <Modal
+        visible={modalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setModalVisible(false)}
+      >
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={() => setModalVisible(false)}
+        >
+          <View style={styles.modalCard}>
+            <View style={styles.modalAvatar}>
+              <Text style={styles.modalAvatarIcon}>👤</Text>
+            </View>
+            <Text style={styles.modalName}>{user?.name}</Text>
+            <Text style={styles.modalEmail}>{user?.email}</Text>
+
+            <TouchableOpacity
+              style={styles.logoutButton}
+              onPress={handleLogout}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.logoutButtonText}>Sair da conta</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.closeButton}
+              onPress={() => setModalVisible(false)}
+            >
+              <Text style={styles.closeButtonText}>Fechar</Text>
+            </TouchableOpacity>
+          </View>
+        </TouchableOpacity>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -213,6 +303,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 14,
+    justifyContent: 'space-between',
+  },
+  taskLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
   },
   separator: {
     height: 1,
@@ -246,6 +342,12 @@ const styles = StyleSheet.create({
   taskDone: {
     color: '#AAAABC',
     textDecorationLine: 'line-through',
+  },
+  deleteButton: {
+    paddingLeft: 12,
+  },
+  deleteIcon: {
+    fontSize: 18,
   },
   emptyState: {
     alignItems: 'center',
@@ -282,5 +384,68 @@ const styles = StyleSheet.create({
     fontSize: 28,
     fontWeight: '300',
     marginTop: -2,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.4)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  modalCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 32,
+    width: '80%',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.15,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 10,
+  },
+  modalAvatar: {
+    width: 70,
+    height: 70,
+    borderRadius: 35,
+    backgroundColor: '#F2F3F7',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
+  },
+  modalAvatarIcon: {
+    fontSize: 32,
+  },
+  modalName: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#1A1A2E',
+    marginBottom: 4,
+  },
+  modalEmail: {
+    fontSize: 14,
+    color: '#9999AA',
+    marginBottom: 24,
+  },
+  logoutButton: {
+    backgroundColor: '#E53E3E',
+    borderRadius: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 32,
+    width: '100%',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  logoutButtonText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  closeButton: {
+    paddingVertical: 10,
+  },
+  closeButtonText: {
+    color: '#9999AA',
+    fontSize: 14,
+    fontWeight: '600',
   },
 });
